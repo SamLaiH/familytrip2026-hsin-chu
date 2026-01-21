@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 新竹家族旅遊</title>
+    <style>
+        :root { --primary: #FF6B6B; --secondary: #4ECDC4; --bg: #f8f9fa; --nav: #4285F4; }
+        body { font-family: -apple-system, "Noto Sans TC", sans-serif; margin: 0; background: var(--bg); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* 1. Top Tabs */
+        .nav-tabs { display: flex; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.1); z-index: 1000; }
+        .tab { flex: 1; text-align: center; padding: 15px 0; font-weight: bold; color: #888; cursor: pointer; font-size: 14px; border-bottom: 3px solid transparent; }
+        .tab.active { color: var(--primary); border-bottom: 3px solid var(--primary); }
+
+        /* 2. Map Area (Middle) */
+        #map-section { flex: 1; position: relative; background: #cce2ff; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        #map-img { width: 100%; height: 100%; object-fit: cover; opacity: 0.8; }
+        
+        .car-marker {
+            position: absolute; font-size: 26px; cursor: pointer; transition: 0.3s;
+            filter: drop-shadow(2px 2px 3px rgba(0,0,0,0.3)); display: none;
+        }
+        .car-marker.active { display: block; animation: bounceIn 0.5s; }
+        .car-num { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); background: var(--primary); color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+
+        /* 3. Info Area (Bottom) */
+        #info-section { height: 40vh; background: white; padding: 15px; box-sizing: border-box; box-shadow: 0 -5px 15px rgba(0,0,0,0.05); overflow-y: auto; border-radius: 20px 20px 0 0; z-index: 1001; }
+        .placeholder { color: #aaa; text-align: center; margin-top: 15%; font-size: 14px; }
+        
+        .title { margin: 0 0 10px; color: #333; font-size: 19px; border-bottom: 2px solid var(--secondary); display: inline-block; padding-bottom: 2px; }
+        .row { font-size: 13px; margin: 5px 0; color: #555; display: flex; }
+        .row b { min-width: 65px; color: #888; }
+        .nav-btn { display: block; background: var(--nav); color: white; text-align: center; padding: 10px; border-radius: 8px; text-decoration: none; font-weight: bold; margin-top: 10px; font-size: 13px; }
+
+        /* Backup Table View */
+        .backup-group { margin-bottom: 20px; }
+        .category-h { background: #f0f0f0; padding: 5px 10px; font-size: 14px; font-weight: bold; border-radius: 5px; margin-bottom: 10px; color: #444; }
+        .backup-card { border: 1px solid #eee; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #fff; }
+        .backup-name { font-weight: bold; font-size: 15px; color: var(--primary); margin-bottom: 5px; }
+
+        @keyframes bounceIn { 0% { transform: scale(0); opacity: 0; } 60% { transform: scale(1.2); } 100% { transform: scale(1); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="nav-tabs">
+    <div class="tab active" onclick="setTab(1)">Day 1</div>
+    <div class="tab" onclick="setTab(2)">Day 2</div>
+    <div class="tab" onclick="setTab(3)">Day 3</div>
+    <div class="tab" onclick="setTab(4)">備案景點</div>
+</div>
+
+<div id="map-section">
+    <img id="map-img" src="https://static-maps.yandex.ru/1.x/?lang=en_US&ll=121.05,24.81&z=11&l=map&size=600,450" alt="Map">
+    <div id="markers-container"></div>
+</div>
+
+<div id="info-section">
+    <div id="info-content">
+        <div class="placeholder">請點擊上方小車查看景點資訊</div>
+    </div>
+</div>
+
+<script>
+    const data = {
+        1: [
+            { time: "10:30", name: "大溪落羽松大道", addr: "桃園市大溪區落羽松路", tel: "-", fee: "免費", content: "漫步落羽松林與拍小車車。", travel: "50分鐘", x: "80%", y: "15%" },
+            { time: "12:30", name: "金運海鮮", addr: "新竹市北區東大路四段204巷10號", tel: "03-536-6112", fee: "400", content: "老字號餐廳，份量十足。", travel: "50分鐘", x: "15%", y: "35%" },
+            { time: "14:30", name: "南寮漁港", addr: "新竹市北區南寮街261號", tel: "-", fee: "免費", content: "旋轉溜滑梯、魚鱗天梯夕陽。", travel: "3分鐘", x: "10%", y: "45%" },
+            { time: "17:00", name: "煙波大飯店(湖濱館)", addr: "新竹市東區明湖路773號", tel: "03-520-3181", fee: "-", content: "[車迷] 小彩虹賽車場。", travel: "15分鐘", x: "45%", y: "65%" }
+        ],
+        2: [
+            { time: "10:00", name: "新竹市消防博物館", addr: "新竹市北區中山路4號", tel: "-", fee: "免費", content: "[車迷] 消防員換裝體驗。", travel: "15分鐘", x: "38%", y: "50%" },
+            { time: "12:00", name: "新築窟 (蔬食)", addr: "新竹市東區南大路166號", tel: "03-562-3005", fee: "500", content: "日式老屋創意料理。", travel: "6分鐘", x: "42%", y: "55%" },
+            { time: "14:00", name: "溝貝親子休閒農場", addr: "竹北市聯興三街451巷61號", tel: "0981-643-468", fee: "150", content: "釣魚，採菜，採果！", travel: "20分鐘", x: "35%", y: "30%" },
+            { time: "18:30", name: "新竹東門市場", addr: "新竹市東區中央路110號", tel: "-", fee: "200", content: "多樣化美食小吃。", travel: "30分鐘", x: "40%", y: "48%" },
+            { time: "20:30", name: "煙波大飯店(湖濱館)", addr: "新竹市東區明湖路773號", tel: "03-520-3181", fee: "-", content: "回飯店休息。", travel: "15分鐘", x: "45%", y: "65%" }
+        ],
+        3: [
+            { time: "09:30", name: "卡樂次元遊樂區", addr: "新竹市東區明湖路773號", tel: "-", fee: "-", content: "球池放電、賽車場衝刺。", travel: "-", x: "46%", y: "64%" },
+            { time: "12:00", name: "合興車站", addr: "橫山鄉中山街一段17號", tel: "-", fee: "免費", content: "[車迷] 迷你小火車。", travel: "30分鐘", x: "85%", y: "60%" },
+            { time: "13:30", name: "內灣圓樓人文客家餐廳", addr: "橫山鄉大同路99號", tel: "03-584-9260", fee: "300", content: "熱門客家料理餐廳。", travel: "5分鐘", x: "90%", y: "55%" },
+            { time: "15:00", name: "味衛佳柿餅教育農園", addr: "新埔鎮旱坑路一段283巷53號", tel: "03-589-2352", fee: "免費", content: "曬柿餅、柿餅體驗。", travel: "40分鐘", x: "60%", y: "25%" }
+        ]
+    };
+
+    const backupList = [
+        { cat: "🌊 海岸與漁港", items: [
+            { name: "香山濕地賞蟹步道", addr: "新竹市香山區中華路五段320巷35號", fee: "免費", note: "250公尺心型步道，近距離觀察螃蟹。" },
+            { name: "十七公里海岸線", addr: "起點：南寮漁港", fee: "免費(租車另計)", note: "特色橋樑與紅樹林，適合親子單車。" },
+            { name: "海山漁港", addr: "新竹市香山區海山港路", fee: "免費", note: "看海平台，寧靜港灣風情。" }
+        ]},
+        { cat: "🌳 公園與戶外景點", items: [
+            { name: "青青草原", addr: "新竹市香山區中華路五段331巷", fee: "免費", note: "北台灣最長磨石子溜滑梯。" },
+            { name: "AI智慧園區公園", addr: "新竹縣竹北市智慧二路1號", fee: "免費", note: "滑步車專用賽道、大型沙坑。" },
+            { name: "蘑菇城堡公園", addr: "竹北市縣政十三路/光明八街口", fee: "免費", note: "巨大蘑菇溜滑梯主題。" }
+        ]},
+        { cat: "🏠 室內與雨備景點", items: [
+            { name: "槺榔驛古輕便車", addr: "新竹市北區東大路三段430巷", fee: "小額車資", note: "傳統麋鹿小火車體驗。" },
+            { name: "新竹市眷村博物館", addr: "新竹市北區東大路二段105號", fee: "免費", note: "飛機彩繪牆、懷舊文物展示。" },
+            { name: "水道取水口展示館", addr: "新竹市東區東勢街4號", fee: "免費", note: "戲水泡腳池(夏天)、攀岩牆。" }
+        ]}
+    ];
+
+    function setTab(num) {
+        document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === num - 1));
+        const mapSection = document.getElementById('map-section');
+        const info = document.getElementById('info-section');
+
+        if (num === 4) {
+            mapSection.style.display = 'none';
+            info.style.height = '90vh';
+            renderBackupItems();
+        } else {
+            mapSection.style.display = 'flex';
+            info.style.height = '40vh';
+            document.getElementById('info-content').innerHTML = '<div class="placeholder">請點擊上方小車查看景點資訊</div>';
+            renderMarkers(num);
+        }
+    }
+
+    function renderMarkers(day) {
+        const container = document.getElementById('markers-container');
+        container.innerHTML = '';
+        data[day].forEach((item, idx) => {
+            const div = document.createElement('div');
+            div.className = 'car-marker active';
+            div.style.left = item.x;
+            div.style.top = item.y;
+            div.innerHTML = `<div class="car-num">${idx + 1}</div>🚗`;
+            div.onclick = () => showDetail(item);
+            container.appendChild(div);
+        });
+    }
+
+    function showDetail(item) {
+        document.getElementById('info-content').innerHTML = `
+            <div class="title">${item.name}</div>
+            <div class="row"><b>時間</b>${item.time}</div>
+            <div class="row"><b>地址</b>${item.addr}</div>
+            <div class="row"><b>電話</b>${item.tel}</div>
+            <div class="row"><b>費用</b>${item.fee}</div>
+            <div class="row"><b>內容</b>${item.content}</div>
+            <div class="row"><b>車程</b>${item.travel}</div>
+            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.name + ' ' + item.addr)}" class="nav-btn" target="_blank">📍 開始導航 (Google Maps)</a>
+        `;
+    }
+
+    function renderBackupItems() {
+        let html = '<div class="title">備案景點詳細清單</div>';
+        backupList.forEach(group => {
+            html += `<div class="category-h">${group.cat}</div>`;
+            group.items.forEach(item => {
+                html += `
+                <div class="backup-card">
+                    <div class="backup-name">${item.name}</div>
+                    <div class="row"><b>門票</b>${item.fee}</div>
+                    <div class="row"><b>特色</b>${item.note}</div>
+                    <div class="row"><b>地址</b>${item.addr}</div>
+                    <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.name + ' ' + item.addr)}" class="nav-btn" target="_blank">📍 開始導航</a>
+                </div>`;
+            });
+        });
+        document.getElementById('info-content').innerHTML = html;
+    }
+
+    renderMarkers(1);
+</script>
+
+</body>
+</html>
